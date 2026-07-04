@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Skills Master Form</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+
+    <h1>Campus Placement Management System</h1>
+
+    <div class="form-title">
+        Skills Master Form
+    </div>
+
+    <form id="roleForm">
+
+        <div class="row">
+            <label>Skill ID <span style="color:red">*</span> :</label>
+            <input
+    type="number"
+    id="skillId"
+    name="skillId"
+    placeholder="Enter Skill ID"
+    required
+>
+            <small id="skillIdError" style="color:red;"></small>
+            <small id="skillExistsMsg" style="color:rgb(239, 9, 9);font-weight:bold;"></small>
+        </div>
+
+        <div class="row">
+            <label>Skill <span style="color:red">*</span>:</label>
+            <input
+                type="text"
+                id="skillName"
+                placeholder="Enter Skill"
+                required
+            >
+        </div>
+
+        <div class="row">
+            <label>Skill Type <span style="color:red">*</span>:</label>
+                <select id="skillType" name="status">
+        <option value="">-- Select Type --</option>
+         <option value="Programming">Programming</option>
+    <option value="Web Development">Web Development</option>
+    <option value="Mobile Development">Mobile Development</option>
+    <option value="Database">Database</option>
+    <option value="Cloud Computing">Cloud Computing</option>
+    <option value="Cybersecurity">Cybersecurity</option>
+    <option value="Data Science">Data Science</option>
+    <option value="Artificial Intelligence">Artificial Intelligence</option>
+    <option value="Machine Learning">Machine Learning</option>
+    <option value="DevOps">DevOps</option>
+    <option value="Software Testing">Software Testing</option>
+    <option value="Networking">Networking</option>
+    <option value="Operating Systems">Operating Systems</option>
+    <option value="UI/UX Design">UI/UX Design</option>
+    <option value="Communication">Communication</option>
+    <option value="Leadership">Leadership</option>
+    <option value="Project Management">Project Management</option>
+    <option value="Problem Solving">Problem Solving</option>
+    <option value="Analytical Skills">Analytical Skills</option>
+    <option value="Other">Other</option>
+        </div>
+
+        <div class="buttons">
+    <button type="submit" class="save-btn">Save</button>
+
+    <button type="button" class="next-btn">Next</button>
+
+    <button type="button" class="exit-btn">
+        Exit
+    </button>
+</div>
+
+    </form>
+
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>

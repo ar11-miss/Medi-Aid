@@ -1,0 +1,12 @@
+flask
+flask-cors
+chromadb
+sentence-transformers
+selenium
+webdriver-manager
+beautifulsoup4
+groq
+pymupdf
+werkzeug
+python-dotenv
+scikit-learn --only-binary=:all:
