@@ -186,6 +186,17 @@ function friendlyError(code) {
   }
 }
 
+async function authHeader() {
+  const current = auth.currentUser;
+  if (!current) return {};
+  try {
+    const token = await current.getIdToken();
+    return { Authorization: `Bearer ${token}` };
+  } catch {
+    return {};
+  }
+}
+
 async function saveUserToFirestore(firebaseUser, loginMethod, extraData = {}) {
   await setDoc(doc(db, "users", firebaseUser.uid), { uid: firebaseUser.uid, email: firebaseUser.email, name: firebaseUser.displayName || extraData.name || "", photoURL: firebaseUser.photoURL || "", loginMethod, lastLogin: serverTimestamp(), ...extraData }, { merge: true });
 }
@@ -343,7 +354,7 @@ function ChatPage({ user }) {
     setLoading(true);
     await saveMessage("user", msg, device);
     try {
-      const res = await fetch("http://localhost:5000/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: msg, device, history: messages }) });
+      const res = await fetch("http://localhost:5000/chat", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeader()) }, body: JSON.stringify({ message: msg, device, history: messages }) });
       const data = await res.json();
       setMessages(prev => [...prev, { role: "bot", text: data.reply }]);
       await saveMessage("bot", data.reply, device);
@@ -365,7 +376,7 @@ function ChatPage({ user }) {
     const formData = new FormData();
     formData.append("file", file);
     try {
-      const res = await fetch("http://localhost:5000/analyze-report", { method: "POST", body: formData });
+      const res = await fetch("http://localhost:5000/analyze-report", { method: "POST", headers: { ...(await authHeader()) }, body: formData });
       const data = await res.json();
       setMessages(prev => [...prev, { role: "bot", text: data.reply }]);
       await saveMessage("bot", data.reply, device);
