@@ -1,16 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { auth, googleProvider, db } from "./firebase";
+import { auth, db } from "./firebase";
+import { signOut, onAuthStateChanged } from "firebase/auth";
 import {
-  signInWithPopup,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged,
-  updateProfile,
-} from "firebase/auth";
-import {
-  doc,
-  setDoc,
   collection,
   addDoc,
   getDocs,
@@ -19,6 +10,13 @@ import {
   orderBy,
   serverTimestamp,
 } from "firebase/firestore";
+import { AuthLayout, FormField } from "./components/AuthLayout";
+import { useAuthAction } from "./hooks/useAuthAction";
+import {
+  continueWithGoogle,
+  loginWithEmail,
+  registerWithEmail,
+} from "./services/auth";
 
 const styles = `
   @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap');
@@ -172,78 +170,34 @@ function SectionDropdown({ section, device, setDevice }) {
   );
 }
 
-function friendlyError(code) {
-  switch (code) {
-    case "auth/user-not-found":       return "No account found with this email.";
-    case "auth/wrong-password":       return "Incorrect password. Please try again.";
-    case "auth/invalid-credential":   return "Incorrect email or password.";
-    case "auth/email-already-in-use": return "An account with this email already exists.";
-    case "auth/weak-password":        return "Password must be at least 6 characters.";
-    case "auth/invalid-email":        return "Please enter a valid email address.";
-    case "auth/popup-closed-by-user": return "Google sign-in was cancelled.";
-    case "auth/too-many-requests":    return "Too many attempts. Please try again later.";
-    default:                          return "Something went wrong. Please try again.";
-  }
-}
-
-async function saveUserToFirestore(firebaseUser, loginMethod, extraData = {}) {
-  await setDoc(doc(db, "users", firebaseUser.uid), { uid: firebaseUser.uid, email: firebaseUser.email, name: firebaseUser.displayName || extraData.name || "", photoURL: firebaseUser.photoURL || "", loginMethod, lastLogin: serverTimestamp(), ...extraData }, { merge: true });
-}
-
 function LoginPage({ onSwitch }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { error, loading, runAuthAction, setError } = useAuthAction();
 
   const handleEmailLogin = async () => {
     if (!email || !password) { setError("Please fill in all fields."); return; }
-    setLoading(true); setError("");
-    try {
-      const result = await signInWithEmailAndPassword(auth, email, password);
-      await saveUserToFirestore(result.user, "email");
-    } catch (err) { setError(friendlyError(err.code)); }
-    setLoading(false);
+    await runAuthAction(() => loginWithEmail(email, password));
   };
 
-  const handleGoogleLogin = async () => {
-    setLoading(true); setError("");
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      await saveUserToFirestore(result.user, "google", { createdAt: serverTimestamp() });
-    } catch (err) { setError(friendlyError(err.code)); }
-    setLoading(false);
-  };
+  const handleGoogleLogin = () => runAuthAction(continueWithGoogle);
 
   return (
-    <div className="page">
-      <div className="auth-left">
-        <div className="brand-logo">Medi-Aid</div>
-        <div className="brand-tagline">Your Medical Assistant</div>
-        <div className="brand-desc">Trained on 10 medical devices. Ask questions, upload reports, get intelligent answers.</div>
-        <div className="auth-dots"><div className="auth-dot active"></div><div className="auth-dot"></div><div className="auth-dot"></div></div>
-      </div>
-      <div className="auth-right">
-        <div className="auth-form">
-          <div className="auth-title">Welcome back</div>
-          <div className="auth-subtitle">Sign in to your Medi-Aid account</div>
-          {error && <div className="error-msg">{error}</div>}
-          <div className="form-group">
-            <label className="form-label">Email</label>
-            <input className="form-input" type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && handleEmailLogin()} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Password</label>
-            <input className="form-input" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && handleEmailLogin()} />
-          </div>
-          <div className="forgot">Forgot password?</div>
-          <button className="btn-primary" onClick={handleEmailLogin} disabled={loading}>{loading ? "Signing in…" : "Sign In"}</button>
-          <div className="auth-divider">or</div>
-          <button className="btn-google" onClick={handleGoogleLogin} disabled={loading}><span style={{ fontWeight: 700, color: "#EA4335" }}>G</span>Continue with Google</button>
-          <div className="auth-switch">Don't have an account? <span className="auth-link" onClick={onSwitch}>Sign up</span></div>
-        </div>
-      </div>
-    </div>
+    <AuthLayout
+      activeDot={0}
+      description="Trained on 10 medical devices. Ask questions, upload reports, get intelligent answers."
+      subtitle="Sign in to your Medi-Aid account"
+      title="Welcome back"
+    >
+      {error && <div className="error-msg">{error}</div>}
+      <FormField label="Email" type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && handleEmailLogin()} />
+      <FormField label="Password" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && handleEmailLogin()} />
+      <div className="forgot">Forgot password?</div>
+      <button className="btn-primary" onClick={handleEmailLogin} disabled={loading}>{loading ? "Signing in…" : "Sign In"}</button>
+      <div className="auth-divider">or</div>
+      <button className="btn-google" onClick={handleGoogleLogin} disabled={loading}><span style={{ fontWeight: 700, color: "#EA4335" }}>G</span>Continue with Google</button>
+      <div className="auth-switch">Don't have an account? <span className="auth-link" onClick={onSwitch}>Sign up</span></div>
+    </AuthLayout>
   );
 }
 
@@ -252,55 +206,34 @@ function SignupPage({ onSwitch }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { error, loading, runAuthAction, setError } = useAuthAction();
 
   const handleSignup = async () => {
     if (!name || !email || !password || !confirm) { setError("Please fill in all fields."); return; }
     if (password !== confirm) { setError("Passwords do not match."); return; }
     if (password.length < 6) { setError("Password must be at least 6 characters."); return; }
-    setLoading(true); setError("");
-    try {
-      const result = await createUserWithEmailAndPassword(auth, email, password);
-      await updateProfile(result.user, { displayName: name });
-      await setDoc(doc(db, "users", result.user.uid), { uid: result.user.uid, name, email, photoURL: "", loginMethod: "email", createdAt: serverTimestamp(), lastLogin: serverTimestamp() });
-    } catch (err) { setError(friendlyError(err.code)); }
-    setLoading(false);
+    await runAuthAction(() => registerWithEmail(name, email, password));
   };
 
-  const handleGoogleSignup = async () => {
-    setLoading(true); setError("");
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      await saveUserToFirestore(result.user, "google", { createdAt: serverTimestamp() });
-    } catch (err) { setError(friendlyError(err.code)); }
-    setLoading(false);
-  };
+  const handleGoogleSignup = () => runAuthAction(continueWithGoogle);
 
   return (
-    <div className="page">
-      <div className="auth-left">
-        <div className="brand-logo">Medi-Aid</div>
-        <div className="brand-tagline">Your Medical Assistant</div>
-        <div className="brand-desc">Join thousands of healthcare professionals using AI to understand medical devices better.</div>
-        <div className="auth-dots"><div className="auth-dot"></div><div className="auth-dot active"></div><div className="auth-dot"></div></div>
-      </div>
-      <div className="auth-right">
-        <div className="auth-form">
-          <div className="auth-title">Create account</div>
-          <div className="auth-subtitle">Start your Medi-Aid journey today</div>
-          {error && <div className="error-msg">{error}</div>}
-          <div className="form-group"><label className="form-label">Full Name</label><input className="form-input" type="text" placeholder="Meghana Sharma" value={name} onChange={e => setName(e.target.value)} /></div>
-          <div className="form-group"><label className="form-label">Email</label><input className="form-input" type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
-          <div className="form-group"><label className="form-label">Password</label><input className="form-input" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} /></div>
-          <div className="form-group"><label className="form-label">Confirm Password</label><input className="form-input" type="password" placeholder="••••••••" value={confirm} onChange={e => setConfirm(e.target.value)} onKeyDown={e => e.key === "Enter" && handleSignup()} /></div>
-          <button className="btn-primary" onClick={handleSignup} disabled={loading}>{loading ? "Creating account…" : "Create Account"}</button>
-          <div className="auth-divider">or</div>
-          <button className="btn-google" onClick={handleGoogleSignup} disabled={loading}><span style={{ fontWeight: 700, color: "#EA4335" }}>G</span>Sign up with Google</button>
-          <div className="auth-switch">Already have an account? <span className="auth-link" onClick={onSwitch}>Sign in</span></div>
-        </div>
-      </div>
-    </div>
+    <AuthLayout
+      activeDot={1}
+      description="Join thousands of healthcare professionals using AI to understand medical devices better."
+      subtitle="Start your Medi-Aid journey today"
+      title="Create account"
+    >
+      {error && <div className="error-msg">{error}</div>}
+      <FormField label="Full Name" type="text" placeholder="Meghana Sharma" value={name} onChange={e => setName(e.target.value)} />
+      <FormField label="Email" type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} />
+      <FormField label="Password" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} />
+      <FormField label="Confirm Password" type="password" placeholder="••••••••" value={confirm} onChange={e => setConfirm(e.target.value)} onKeyDown={e => e.key === "Enter" && handleSignup()} />
+      <button className="btn-primary" onClick={handleSignup} disabled={loading}>{loading ? "Creating account…" : "Create Account"}</button>
+      <div className="auth-divider">or</div>
+      <button className="btn-google" onClick={handleGoogleSignup} disabled={loading}><span style={{ fontWeight: 700, color: "#EA4335" }}>G</span>Sign up with Google</button>
+      <div className="auth-switch">Already have an account? <span className="auth-link" onClick={onSwitch}>Sign in</span></div>
+    </AuthLayout>
   );
 }
 
@@ -333,24 +266,26 @@ function ChatPage({ user }) {
     catch (err) { console.error("Failed to save message:", err); }
   };
 
+  const addMessage = async (role, text) => {
+    setMessages(prev => [...prev, { role, text }]);
+    await saveMessage(role, text, device);
+  };
+
   const handleLogout = async () => { await signOut(auth); };
 
   const send = async (text) => {
     const msg = text || input;
     if (!msg.trim() || loading) return;
-    setMessages(prev => [...prev, { role: "user", text: msg }]);
+    await addMessage("user", msg);
     setInput("");
     setLoading(true);
-    await saveMessage("user", msg, device);
     try {
       const res = await fetch("http://localhost:5000/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: msg, device, history: messages }) });
       const data = await res.json();
-      setMessages(prev => [...prev, { role: "bot", text: data.reply }]);
-      await saveMessage("bot", data.reply, device);
+      await addMessage("bot", data.reply);
     } catch {
       const errMsg = "Could not reach the Flask API. Make sure it's running on localhost:5000";
-      setMessages(prev => [...prev, { role: "bot", text: errMsg }]);
-      await saveMessage("bot", errMsg, device);
+      await addMessage("bot", errMsg);
     }
     setLoading(false);
   };
@@ -359,20 +294,17 @@ function ChatPage({ user }) {
     const file = e.target.files[0];
     if (!file) return;
     const uploadText = `📄 Uploaded: ${file.name}`;
-    setMessages(prev => [...prev, { role: "user", text: uploadText }]);
-    await saveMessage("user", uploadText, device);
+    await addMessage("user", uploadText);
     setLoading(true);
     const formData = new FormData();
     formData.append("file", file);
     try {
       const res = await fetch("http://localhost:5000/analyze-report", { method: "POST", body: formData });
       const data = await res.json();
-      setMessages(prev => [...prev, { role: "bot", text: data.reply }]);
-      await saveMessage("bot", data.reply, device);
+      await addMessage("bot", data.reply);
     } catch {
       const errMsg = "Error analyzing report.";
-      setMessages(prev => [...prev, { role: "bot", text: errMsg }]);
-      await saveMessage("bot", errMsg, device);
+      await addMessage("bot", errMsg);
     }
     setLoading(false);
     e.target.value = "";

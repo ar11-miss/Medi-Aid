@@ -1,29 +1,26 @@
+from pathlib import Path
+
+import fitz
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from sentence_transformers import SentenceTransformer
-import chromadb
-from groq import Groq
-import fitz
-import os
 from werkzeug.utils import secure_filename
-from dotenv import load_dotenv
 
-load_dotenv()
+from llm import complete_chat
+from vector_store import embedding_model, get_collection
 
 app = Flask(__name__)
 CORS(app)
 
-groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-model = SentenceTransformer("all-MiniLM-L6-v2")
-client = chromadb.PersistentClient(path="./chroma_db")
-collection = client.get_collection("medical_devices")
+collection = get_collection()
 
-UPLOAD_FOLDER = "uploads"
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+UPLOAD_FOLDER = Path(__file__).resolve().parent / "uploads"
+UPLOAD_FOLDER.mkdir(exist_ok=True)
+
 
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({"status": "ok"})
+
 
 @app.route("/chat", methods=["POST"])
 def chat():
@@ -35,7 +32,7 @@ def chat():
     if not user_query:
         return jsonify({"error": "No message provided"}), 400
 
-    query_embedding = model.encode([user_query]).tolist()
+    query_embedding = embedding_model.encode([user_query]).tolist()
     where = {"device": device} if device != "All Devices" else None
     results = collection.query(
         query_embeddings=query_embedding,
@@ -62,12 +59,8 @@ def chat():
 
     messages.append({"role": "user", "content": user_query})
 
-    response = groq_client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=messages
-    )
+    return jsonify({"reply": complete_chat(messages)})
 
-    return jsonify({"reply": response.choices[0].message.content})
 
 @app.route("/analyze-report", methods=["POST"])
 def analyze_report():
@@ -76,7 +69,7 @@ def analyze_report():
 
     file = request.files["file"]
     filename = secure_filename(file.filename)
-    filepath = os.path.join(UPLOAD_FOLDER, filename)
+    filepath = UPLOAD_FOLDER / filename
     file.save(filepath)
 
     pdf = fitz.open(filepath)
@@ -88,9 +81,8 @@ def analyze_report():
     if not text.strip():
         return jsonify({"error": "Could not extract text from PDF"}), 400
 
-    response = groq_client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[
+    reply = complete_chat(
+        [
             {
                 "role": "system",
                 "content": """You are a helpful medical assistant. 
@@ -108,7 +100,8 @@ Keep it clear and easy to understand."""
         ]
     )
 
-    return jsonify({"reply": response.choices[0].message.content})
+    return jsonify({"reply": reply})
+
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
