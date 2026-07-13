@@ -344,11 +344,16 @@ function ChatPage({ user }) {
     await saveMessage("user", msg, device);
     try {
       const res = await fetch("http://localhost:5000/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: msg, device, history: messages }) });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+      if (!data.reply) throw new Error("The assistant returned an empty response.");
       setMessages(prev => [...prev, { role: "bot", text: data.reply }]);
       await saveMessage("bot", data.reply, device);
-    } catch {
-      const errMsg = "Could not reach the Flask API. Make sure it's running on localhost:5000";
+    } catch (err) {
+      console.error("Chat request failed:", err);
+      const errMsg = err.message === "Failed to fetch"
+        ? "Could not reach the Flask API. Make sure it's running on localhost:5000"
+        : err.message || "Something went wrong. Please try again.";
       setMessages(prev => [...prev, { role: "bot", text: errMsg }]);
       await saveMessage("bot", errMsg, device);
     }
@@ -366,11 +371,16 @@ function ChatPage({ user }) {
     formData.append("file", file);
     try {
       const res = await fetch("http://localhost:5000/analyze-report", { method: "POST", body: formData });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+      if (!data.reply) throw new Error("The assistant returned an empty response.");
       setMessages(prev => [...prev, { role: "bot", text: data.reply }]);
       await saveMessage("bot", data.reply, device);
-    } catch {
-      const errMsg = "Error analyzing report.";
+    } catch (err) {
+      console.error("Report analysis failed:", err);
+      const errMsg = err.message === "Failed to fetch"
+        ? "Could not reach the Flask API. Make sure it's running on localhost:5000"
+        : err.message || "Error analyzing report.";
       setMessages(prev => [...prev, { role: "bot", text: errMsg }]);
       await saveMessage("bot", errMsg, device);
     }
