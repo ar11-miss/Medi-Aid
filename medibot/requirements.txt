@@ -9,4 +9,5 @@ groq
 pymupdf
 werkzeug
 python-dotenv
+firebase-admin
 scikit-learn --only-binary=:all:
