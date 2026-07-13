@@ -1,0 +1,10 @@
+# Test/dev dependencies. Heavy runtime deps (sentence-transformers, chromadb,
+# selenium, groq, pymupdf) are stubbed in tests/conftest.py, so only the light
+# packages actually exercised by the unit tests are needed here.
+pytest
+pytest-cov
+flask
+flask-cors
+werkzeug
+beautifulsoup4
+python-dotenv
