@@ -67,18 +67,25 @@ def scrape_device(driver, url):
 def scrape_all():
     driver = get_driver()
     all_data = {}
+    failures = []
 
-    for device_name, url in DEVICE_URLS.items():
-        print(f"Scraping {device_name}...")
-        try:
-            text = scrape_device(driver, url)
-            all_data[device_name] = text
-            print(f"  ✓ Got {len(text.split())} words")
-        except Exception as e:
-            print(f"  ✗ Failed: {e}")
-            all_data[device_name] = ""
+    try:
+        for device_name, url in DEVICE_URLS.items():
+            print(f"Scraping {device_name}...")
+            try:
+                text = scrape_device(driver, url)
+                all_data[device_name] = text
+                print(f"  ✓ Got {len(text.split())} words")
+            except Exception as e:
+                print(f"  ✗ Failed: {e}")
+                all_data[device_name] = ""
+                failures.append(device_name)
+    finally:
+        driver.quit()
 
-    driver.quit()
+    if failures:
+        print(f"\n⚠ {len(failures)} device(s) failed to scrape: {', '.join(failures)}")
+
     return all_data
 
 if __name__ == "__main__":
